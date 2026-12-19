@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Elektroservice Nelgen – Stundenzettel & Terminkalender</title>
+  <meta name="theme-color" content="#0b2c59">
+  <style>
+    @page { size: A4 portrait; margin: 6mm; }
+    :root {
+      --primary: #0b2c59;
+      --primary-light: #1a4b8c;
+      --accent: #2563eb;
+      --surface: #f8fafc;
+      --border: #dbe3ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --bg: #e8edf4;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 14px 12px; }
+
+    .toolbar {
+      max-width: 210mm; margin: 0 auto 10px; display: flex; flex-wrap: nowrap; gap: 8px;
+      align-items: center; justify-content: space-between; overflow-x: auto;
+      background: rgba(255,255,255,0.95); padding: 8px 12px; border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+    .toolbar-group { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; flex-shrink: 0; }
+    .btn {
+      padding: 7px 11px; border: none; border-radius: 8px; font-weight: 600; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.15s ease; display: inline-flex; align-items: center; gap: 5px;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-light); }
+    .btn-save { background: #16a34a; color: #fff; }
+    .btn-save:hover { background: #15803d; }
+    .btn-pdf { background: #dc2626; color: #fff; }
+    .btn-pdf:hover { background: #b91c1c; }
+    .btn-light { background: #f1f5f9; color: var(--text); border: 1px solid #e2e8f0; }
+    .btn-light.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .hidden { display: none !important; }
+
+    .sync-badge {
+      max-width: 210mm; margin: 0 auto 10px; font-size: 0.76rem; text-align: center;
+      padding: 4px 10px; border-radius: 20px; background: #fef3c7; color: #92400e; font-weight: 600;
+    }
+
+    .sheet-page {
+      width: 210mm; height: 296mm; max-height: 296mm; margin: 0 auto 14px; background: #fff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14); border-radius: 8px; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .sheet-banner {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #fff; padding: 6.5mm 10.5mm 5.5mm; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      flex-shrink: 0;
+    }
+    .brand-col { flex: 1; min-width: 0; }
+    .company-name {
+      width: 100%; border: none; background: transparent; color: #facc15;
+      font-size: 1.2rem; font-weight: 800; padding: 0; outline: none;
+    }
+    .company-sub {
+      width: 100%; border: none; background: transparent; color: rgba(255,255,255,0.9);
+      font-size: 0.75rem; padding: 1px 0; outline: none;
+    }
+    .doc-badge { text-align: right; flex-shrink: 0; }
+    .doc-badge h1 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; }
+    .doc-nr-pill {
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 4px;
+      background: rgba(255,255,255,0.16); padding: 3px 9px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+    }
+    .doc-nr-pill input {
+      width: 78px; border: none; background: transparent; color: #fff; font-weight: 700; text-align: center; outline: none;
+    }
+
+    .sheet-body {
+      padding: 5.5mm 10.5mm 6mm; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden;
+    }
+
+    .meta-row {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; align-items: stretch;
+      flex-shrink: 0;
+    }
+    .card-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; min-width: 0;
+    }
+    .card-box:focus-within { border-color: var(--accent); background: #fff; }
+    .field-label {
+      font-size: 0.63rem; font-weight: 700; text-transform: uppercase; color: var(--primary);
+      letter-spacing: 0.5px; margin-bottom: 2px; display: block;
+    }
+    .card-box input, .card-box select, .card-box textarea {
+      width: 100%; border: none; background: transparent; font-size: 0.82rem; color: var(--text);
+      padding: 1px 0; outline: none; font-weight: 500; resize: none;
+    }
+    .meta-right-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; align-items: center;
+    }
+    .time-pair { display: flex; align-items: center; gap: 3px; }
+    .time-pair input[type="time"] { width: auto; flex: 1; min-width: 0; font-size: 0.78rem; }
+    .hours-readout { font-size: 0.88rem; font-weight: 800; color: var(--accent); padding-top: 1px; }
+
+    .section-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 0; padding-bottom: 2px; border-bottom: 1.5px solid var(--primary);
+      flex-shrink: 0;
+    }
+    .section-head span {
+      font-size: 0.73rem; font-weight: 800; text-transform: uppercase; color: var(--primary); letter-spacing: 0.5px;
+    }
+    .section-actions { display: flex; gap: 6px; align-items: center; }
+    .add-row-btn {
+      background: var(--surface); color: var(--primary); border: 1px solid var(--border);
+      border-radius: 5px; padding: 2px 8px; font-size: 0.69rem; font-weight: 700; cursor: pointer;
+    }
+    .add-row-btn:hover { background: var(--primary); color: #fff; }
+
+    .work-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px;
+      flex-shrink: 0;
+    }
+    .work-box textarea {
+      width: 100%; height: 52px; border: none; background: transparent; outline: none;
+      font-size: 0.82rem; line-height: 1.32; resize: none;
+    }
+
+    .mat-split {
+      flex: 1; min-height: 0;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: stretch;
+      overflow: hidden;
+    }
+    .mat-col {
+      display: flex; flex-direction: column; min-height: 0; height: 100%;
+      border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.75rem; table-layout: fixed; }
+    thead { display: table-header-group; }
+    tbody { display: table-row-group; }
+    th {
+      background: #f1f5f9; color: var(--muted); font-size: 0.62rem; font-weight: 700;
+      text-transform: uppercase; text-align: left; padding: 3px 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 1px 4px; line-height: 1.15; border-bottom: 1px solid #eef2f7; background: #fff; vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    td input { width: 100%; border: none; background: transparent; font-size: 0.76rem; color: var(--text); outline: none; padding: 1px 0; }
+    .row-del { background: transparent; border: none; color: #94a3b8; font-size: 0.9rem; cursor: pointer; padding: 0 2px; line-height: 1; }
+    .row-del:hover { color: #dc2626; }
+
+    .photo-page-status { font-size: 0.74rem; color: var(--muted); font-weight: 600; flex-shrink: 0; }
+    .photo-page-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 6px;
+    }
+    .photo-card {
+      position: relative; border: 1px solid var(--border); border-radius: 8px;
+      overflow: hidden; background: var(--surface); break-inside: avoid; page-break-inside: avoid;
+    }
+    .photo-card img { width: 100%; height: 225px; object-fit: cover; display: block; }
+    .photo-del {
+      position: absolute; top: 6px; right: 6px; width: 24px; height: 24px;
+      border-radius: 50%; border: none; background: rgba(15,23,42,0.78); color: #fff;
+      font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .photo-del:hover { background: #dc2626; }
+
+    .sig-section {
+      margin-top: auto; padding-top: 6px; flex-shrink: 0;
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+    }
+    .sig-wrap { position: relative; min-width: 0; }
+    .sig-canvas {
+      width: 100%; height: 70px; display: block; background: #f8fafc;
+      border: 1px dashed #cbd5e1; border-bottom: 1.5px solid #334155;
+      border-radius: 6px 6px 0 0; cursor: crosshair; touch-action: none;
+    }
+    .sig-clear {
+      position: absolute; top: 4px; right: 4px; background: rgba(255,255,255,0.92);
+      border: 1px solid var(--border); border-radius: 5px; color: #64748b;
+      font-size: 0.7rem; font-weight: 700; padding: 1px 6px; cursor: pointer;
+    }
+    .sig-label { padding-top: 3px; font-size: 0.71rem; color: var(--muted); font-weight: 600; text-align: center; }
+
+    .bottom-save-bar {
+      max-width: 210mm; margin: 10px auto 0; display: flex; justify-content: flex-end;
+    }
+    .bottom-save-bar .btn-save { padding: 11px 22px; font-size: 0.92rem; border-radius: 10px; }
+
+    .cal-wrap { max-width: 210mm; margin: 0 auto; }
+    .cal-card {
+      background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 12px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .cal-month-title { font-size: 1.15rem; font-weight: 800; color: var(--primary); text-transform: capitalize; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .cal-dow { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; padding-bottom: 4px; }
+    .cal-day {
+      padding: 8px 4px; border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+      min-height: 48px; display: flex; flex-direction: column; align-items: center;
+      border: 1.5px solid transparent; background: var(--surface);
+    }
+    .cal-day.empty { background: transparent; cursor: default; border: none; }
+    .cal-day.today { border-color: var(--accent); color: var(--accent); font-weight: 800; }
+    .cal-day.selected { background: var(--primary); color: #fff; }
+    .cal-dot { font-size: 0.66rem; background: var(--accent); color: #fff; border-radius: 10px; padding: 1px 6px; margin-top: 2px; }
+    .cal-day.selected .cal-dot { background: #fff; color: var(--primary); }
+    .cal-event-item { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 9px 12px; margin-top: 8px; position: relative; padding-right: 36px; }
+    .arch-item { border-left: 4px solid #16a34a; background: var(--surface); border-radius: 8px; padding: 10px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .cal-del-btn { position: absolute; right: 8px; top: 8px; background: transparent; border: none; cursor: pointer; color: #94a3b8; }
+    .cal-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .cal-input { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+
+    @media (max-width: 820px) {
+      body { padding: 8px 6px; }
+      .toolbar { flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px; }
+      .toolbar-group { flex-wrap: wrap; justify-content: center; width: 100%; }
+      .btn { padding: 7px 9px; font-size: 0.78rem; }
+      .sheet-page { width: 100%; height: auto; max-height: none; border-radius: 6px; overflow: visible; }
+      .sheet-body { overflow: visible; }
+      .sheet-banner { flex-direction: column; padding: 12px; gap: 8px; }
+      .doc-badge { text-align: left; }
+      .sheet-body { padding: 10px; }
+      .meta-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+      .meta-right-grid { grid-template-columns: 1fr; gap: 4px; }
+      .mat-split { grid-template-columns: 1fr; gap: 6px; overflow: visible; }
+      .mat-col { height: auto; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      table { height: auto; min-width: 420px; }
+      .cal-form-grid { grid-template-columns: 1fr; gap: 8px; }
+      .sig-section { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .sig-canvas { height: 64px; }
+      .photo-page-grid { grid-template-columns: 1fr; }
+      .bottom-save-bar { justify-content: center; }
+      .bottom-save-bar .btn-save { width: 100%; justify-content: center; }
+    }
+
+    .page-break-before { break-before: page; page-break-before: always; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 6mm; }
+      html, body {
+        width: auto !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        background: #fff !important;
+      }
+      .toolbar, .bottom-save-bar, .sync-badge, .add-row-btn, .del-col, .photo-del, .sig-clear, #view-cal, #view-arch {
+        display: none !important;
+      }
+      #view-sheet, #sheetMain {
+        display: block !important;
+        visibility: visible !important;
+      }
+      .sheet-page {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 275mm !important;
+        max-height: none !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet-page.hidden {
+        display: none !important;
+      }
+      .mat-split, .mat-col, table, tbody {
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .sig-canvas {
+        background: transparent !important;
+        border: none !important;
+        border-bottom: 1.5px solid #334155 !important;
+        border-radius: 0 !important;
+      }
+      .sheet-banner, th, .card-box, .work-box {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+<div class="toolbar">
+  <div class="toolbar-group">
+    <button class="btn btn-light active" id="tab-sheet">📋 Stundenzettel</button>
+    <button class="btn btn-light" id="tab-arch">🗂️ Archiv</button>
+    <button class="btn btn-light" id="tab-cal">📅 Terminkalender</button>
+  </div>
+  <div class="toolbar-group">
+    <button class="btn btn-light active" id="lang-de">DE</button>
+    <button class="btn btn-light" id="lang-hu">HU</button>
+    <button class="btn btn-primary" id="btn-print">🖨️ Drucken</button>
+    <button class="btn btn-pdf" id="btn-pdf">📄 PDF</button>
+  </div>
+</div>
+
+<div id="syncStatus" class="sync-badge">● Csatlakozás a felhőhöz / Verbinde mit Cloud...</div>
+
+<div id="view-sheet">
+  <div class="sheet-page" id="sheetMain">
+    <div class="sheet-banner">
+      <div class="brand-col">
+        <input class="company-name" type="text" value="Elektroservice Nelgen">
+        <input class="company-sub" type="text" value="Obere Schenkgarten 3a, 55218 Ingelheim am Rhein">
+        <input class="company-sub" type="text" value="Tel.: 0176 72111949  |  E-Mail: elektroservicenelgen@t-online.de">
+      </div>
+      <div class="doc-badge">
+        <h1 id="t-title">Stundenzettel</h1>
+        <div class="doc-nr-pill">
+          <span id="t-nr">Nr.:</span>
+          <input type="text" id="f-nr" value="2027-001">
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-body">
+      <div class="meta-row">
+        <div class="card-box">
+          <span class="field-label" id="t-kunde">Kunde / Bauvorhaben / Adresse</span>
+          <textarea id="f-kunde" rows="3" placeholder="Name, Straße, PLZ Ort"></textarea>
+        </div>
+        <div class="card-box meta-right-grid">
+          <div>
+            <span class="field-label" id="t-datum">Datum</span>
+            <input type="date" id="f-date">
+          </div>
+          <div>
+            <span class="field-label" id="t-worker">Mitarbeiter</span>
+            <select id="f-worker">
+              <option value="Sergej">Sergej</option>
+              <option value="Gábor">Gábor</option>
+              <option value="Holger">Holger</option>
+              <option value="">—</option>
+            </select>
+          </div>
+          <div>
+            <span class="field-label" id="t-worktime">Arbeitszeit</span>
+            <div class="time-pair">
+              <input type="time" id="f-from" value="08:00">
+              <span>–</span>
+              <input type="time" id="f-to" value="16:30">
+            </div>
+          </div>
+          <div>
+            <span class="field-label" id="t-hours-lbl">Stunden</span>
+            <div class="hours-readout" id="sumHours">8,50 h</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <span id="t-sec-desc">Ausgeführte Arbeiten</span>
+      </div>
+      <div class="work-box">
+        <textarea id="f-desc" placeholder="Kurzbeschreibung der durchgeführten Elektroarbeiten..."></textarea>
+      </div>
+
+      <div class="section-head">
+        <span id="t-sec-mat">Materialverbrauch</span>
+        <div class="section-actions">
+          <label class="add-row-btn" for="photoInput" style="display:inline-flex;align-items:center;gap:4px;">
+            📷 + <span id="t-add-photo">Foto</span>
+          </label>
+          <input type="file" id="photoInput" accept="image/*" multiple style="display:none;">
+          <button class="add-row-btn" id="btn-add-mat">+ <span id="t-add-row2">Zeile</span></button>
+        </div>
+      </div>
+      <div id="photoCountHint" class="photo-page-status hidden"></div>
+
+      <div class="mat-split">
+        <div class="mat-col">
+          <table id="matTableLeft">
+            <thead>
+              <tr>
+                <th style="width: 17%;" id="th-qty-l">Menge</th>
+                <th style="width: 16%;" id="th-unit-l">Einh.</th>
+                <th style="width: 59%;" id="th-matname-l">Bezeichnung</th>
+                <th class="del-col" style="width: 8%;"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div class="mat-col">
+          <table id="matTableRight">
+            <thead>
+              <tr>
+                <th style="width: 17%;" id="th-qty-r">Menge</th>
+                <th style="width: 16%;" id="th-unit-r">Einh.</th>
+                <th style="width: 59%;" id="th-matname-r">Bezeichnung</th>
+                <th class="del-col" style="width: 8%;"></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="sig-section">
+        <div class="sig-wrap">
+          <canvas id="sigWorker" class="sig-canvas" width="340" height="70"></canvas>
+          <button type="button" class="sig-clear" onclick="clearSig('sigWorker')">×</button>
+          <div class="sig-label"><span id="t-sig1">Datum, Unterschrift Mitarbeiter</span></div>
+        </div>
+        <div class="sig-wrap">
+          <canvas id="sigCustomer" class="sig-canvas" width="340" height="70"></canvas>
+          <button type="button" class="sig-clear" onclick="clearSig('sigCustomer')">×</button>
+          <div class="sig-label"><span id="t-sig2">Datum, Unterschrift Kunde</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheet-page page-break-before hidden" id="sheetPhotosPage">
+    <div class="sheet-banner">
+      <div class="brand-col">
+        <div class="company-name">Elektroservice Nelgen</div>
+        <div class="company-sub" id="t-photo-page-sub">Fotodokumentation (Seite 2)</div>
+      </div>
+      <div class="doc-badge">
+        <div id="photoPageMeta" style="font-size:0.95rem;font-weight:700;"></div>
+      </div>
+    </div>
+    <div class="sheet-body">
+      <div id="photoPageGrid" class="photo-page-grid"></div>
+    </div>
+  </div>
+
+  <div class="bottom-save-bar">
+    <button class="btn btn-save" id="btn-save-sheet">☁️ Speichern</button>
+  </div>
+</div>
+
+<div id="view-arch" class="cal-wrap hidden">
+  <div class="cal-card">
+    <strong id="t-arch-title" style="color:var(--primary);font-size:1.1rem;">Gespeicherte Stundenzettel</strong>
+    <div id="archList"></div>
+  </div>
+</div>
+
+<div id="view-cal" class="cal-wrap hidden">
+  <div class="cal-card">
+    <div class="cal-header">
+      <button class="btn btn-light" id="cal-prev">◀</button>
+      <div class="cal-month-title" id="calMonthTitle"></div>
+      <button class="btn btn-light" id="cal-next">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+  </div>
+  <div class="cal-card">
+    <strong id="selectedDayTitle" style="color:var(--primary);font-size:1rem;"></strong>
+    <div id="calDayList" style="margin-top:8px;"></div>
+  </div>
+  <div class="cal-card">
+    <strong id="t-new-ev" style="color:var(--primary);display:block;margin-bottom:10px;">Neuen Termin hinzufügen</strong>
+    <div class="cal-form-grid">
+      <div>
+        <span class="field-label" id="t-ev-date">Datum & Uhrzeit</span>
+        <input class="cal-input" type="datetime-local" id="calDate">
+      </div>
+      <div>
+        <span class="field-label" id="t-ev-worker">Mitarbeiter</span>
+        <select class="cal-input" id="calWorker">
+          <option value="Sergej">Sergej</option>
+          <option value="Gábor">Gábor</option>
+          <option value="Holger">Holger</option>
+          <option value="">—</option>
+          <option value="Sergej, Gábor, Holger" id="t-ev-all">Alle (Sergej, Gábor, Holger)</option>
+        </select>
+      </div>
+    </div>
+    <div class="cal-form-grid">
+      <div>
+        <span class="field-label" id="t-ev-addr">Adresse / Projekt</span>
+        <input class="cal-input" type="text" id="calAddress" placeholder="Kunde / Ort">
+      </div>
+      <div>
+        <span class="field-label" id="t-ev-note">Aufgabe / Notiz</span>
+        <input class="cal-input" type="text" id="calNote" placeholder="Kurze Beschreibung">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-save-ev" style="width:100%;justify-content:center;padding:11px;">+ Termin speichern</button>
+  </div>
+</div>
+
+<script>
+  const ROWS_PER_COL = 12;
+  const texts = {
+    de: {
+      online: '● Live-Sync aktiv (Firebase)', offline: '● Fehler / keine Verbindung',
+      title: 'Stundenzettel', nr: 'Nr.:', saveSheet: '☁️ Speichern', print: '🖨️ Drucken', pdf: '📄 PDF',
+      kunde: 'Kunde / Bauvorhaben / Adresse', datum: 'Datum', worker: 'Mitarbeiter', worktime: 'Arbeitszeit', hoursLbl: 'Stunden',
+      addRow: 'Zeile', secDesc: 'Ausgeführte Arbeiten', secMat: 'Materialverbrauch',
+      thQty: 'Menge', thUnit: 'Einh.', thMatname: 'Bezeichnung',
+      addPhoto: 'Foto', photoPageSub: 'Fotodokumentation (Seite 2)', photoCount: n => `Fotodokumentation auf Seite 2: ${n} Bild(er)`,
+      sig1: 'Datum, Unterschrift Mitarbeiter', sig2: 'Datum, Unterschrift Kunde',
+      archTitle: 'Gespeicherte Stundenzettel', noSheets: 'Noch keine gespeicherten Stundenzettel.', openBtn: 'Öffnen',
+      savedMsg: 'Stundenzettel wurde in der Cloud gespeichert!', confirmDelSheet: 'Diesen Stundenzettel wirklich aus der Cloud löschen?',
+      newEv: 'Neuen Termin hinzufügen', evDate: 'Datum & Uhrzeit', evWorker: 'Mitarbeiter', evAll: 'Alle (Sergej, Gábor, Holger)',
+      evAddr: 'Adresse / Projekt', evNote: 'Aufgabe / Notiz', saveEv: '+ Termin speichern',
+      noEvents: 'Keine Termine an diesem Tag.', dows: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
+      confirmDel: 'Diesen Termin wirklich löschen?'
+    },
+    hu: {
+      online: '● Élő szinkron aktív (Firebase)', offline: '● Hiba / nincs kapcsolat',
+      title: 'Munkalap', nr: 'Szám:', saveSheet: '☁️ Mentés', print: '🖨️ Nyomtatás', pdf: '📄 PDF',
+      kunde: 'Ügyfél / Projekt / Cím', datum: 'Dátum', worker: 'Dolgozó', worktime: 'Munkaidő', hoursLbl: 'Óra',
+      addRow: 'Sor', secDesc: 'Elvégzett munkák', secMat: 'Felhasznált anyagok',
+      thQty: 'Menny.', thUnit: 'Egys.', thMatname: 'Megnevezés',
+      addPhoto: 'Fotó', photoPageSub: 'Fotódokumentáció (2. oldal)', photoCount: n => `Fotódokumentáció a 2. oldalon: ${n} kép`,
+      sig1: 'Dátum, Dolgozó aláírása', sig2: 'Dátum, Ügyfél aláírása',
+      archTitle: 'Elmentett munkalapok', noSheets: 'Még nincs elmentett munkalap.', openBtn: 'Megnyitás',
+      savedMsg: 'A munkalap elmentve a felhőbe!', confirmDelSheet: 'Biztosan törlöd ezt a munkalapot a felhőből?',
+      newEv: 'Új időpont felvétele', evDate: 'Dátum és időpont', evWorker: 'Ki megy? (Dolgozó)', evAll: 'Mindhárom (Sergej, Gábor, Holger)',
+      evAddr: 'Cím / Projekt', evNote: 'Feladat / Megjegyzés', saveEv: '+ Időpont mentése',
+      noEvents: 'Ezen a napon nincs bejegyzett időpont.', dows: ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'],
+      confirmDel: 'Biztosan törlöd ezt az időpontot?'
+    }
+  };
+
+  const START_YEAR = 2027;
+  let currentSeq = 1, lang = 'de', db = null, eventsCache = [], sheetsCache = [], photosStore = [];
+  const todayObj = new Date();
+  let viewYear = todayObj.getFullYear(), viewMonth = todayObj.getMonth(), selectedDateStr = toYMD(todayObj);
+
+  function formatNr(seq) { return `${START_YEAR}-${String(seq).padStart(3, '0')}`; }
+  function toYMD(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+  function calcHours() {
+    const f = document.getElementById('f-from').value, t = document.getElementById('f-to').value;
+    let rMin = 0;
+    if (f && t) {
+      const [h1, m1] = f.split(':').map(Number), [h2, m2] = t.split(':').map(Number);
+      const diff = Math.max(0, (h2 * 60 + m2) - (h1 * 60 + m1));
+      rMin = diff > 0 ? Math.ceil(diff / 30) * 30 : 0;
+    }
+    document.getElementById('sumHours').textContent = (rMin / 60).toFixed(2).replace('.', ',') + ' h';
+  }
+
+  function makeMatRowHtml(data, defaultUnit = 'Stk.') {
+    return `
+      <td><input type="number" step="0.5" value="${data?.qty || ''}"></td>
+      <td><input type="text" value="${data?.unit || (data ? defaultUnit : '')}"></td>
+      <td><input type="text" value="${data?.name || ''}"></td>
+      <td class="del-col" style="text-align:center;"><button class="row-del" onclick="this.closest('tr').remove();">×</button></td>`;
+  }
+
+  function fillMatTables(mats = []) {
+    const leftTb = document.querySelector('#matTableLeft tbody');
+    const rightTb = document.querySelector('#matTableRight tbody');
+    leftTb.innerHTML = ''; rightTb.innerHTML = '';
+    const leftItems = mats.slice(0, ROWS_PER_COL);
+    const rightItems = mats.slice(ROWS_PER_COL, ROWS_PER_COL * 2);
+    for (let i = 0; i < ROWS_PER_COL; i++) {
+      const trL = document.createElement('tr');
+      trL.innerHTML = makeMatRowHtml(leftItems[i] || null, 'Stk.');
+      leftTb.appendChild(trL);
+
+      const trR = document.createElement('tr');
+      trR.innerHTML = makeMatRowHtml(rightItems[i] || null, 'm');
+      rightTb.appendChild(trR);
+    }
+  }
+
+  function addMatRow() {
+    const leftTb = document.querySelector('#matTableLeft tbody');
+    const rightTb = document.querySelector('#matTableRight tbody');
+    const target = leftTb.rows.length <= rightTb.rows.length ? leftTb : rightTb;
+    const tr = document.createElement('tr');
+    tr.innerHTML = makeMatRowHtml(null, target === rightTb ? 'm' : 'Stk.');
+    target.appendChild(tr);
+  }
+
+  function getAllMats() {
+    const readTb = sel => Array.from(document.querySelectorAll(sel)).map(tr => {
+      const ins = tr.querySelectorAll('input');
+      return { qty: ins[0].value, unit: ins[1].value, name: ins[2].value };
+    });
+    return [...readTb('#matTableLeft tbody tr'), ...readTb('#matTableRight tbody tr')];
+  }
+
+  function syncPhotoPage() {
+    const page = document.getElementById('sheetPhotosPage');
+    const grid = document.getElementById('photoPageGrid');
+    const hint = document.getElementById('photoCountHint');
+    document.getElementById('photoPageMeta').textContent = `Nr.: ${document.getElementById('f-nr').value || ''}  |  ${document.getElementById('f-date').value || ''}`;
+    if (!photosStore.length) { page.classList.add('hidden'); grid.innerHTML = ''; hint.classList.add('hidden'); return; }
+    page.classList.remove('hidden'); hint.classList.remove('hidden');
+    hint.textContent = texts[lang].photoCount(photosStore.length);
+    grid.innerHTML = photosStore.map((src, idx) => `<div class="photo-card"><img src="${src}" alt="Foto ${idx + 1}"><button type="button" class="photo-del" onclick="window.removePhoto(${idx})">×</button></div>`).join('');
+  }
+  window.removePhoto = idx => { photosStore.splice(idx, 1); syncPhotoPage(); };
+
+  document.getElementById('photoInput').addEventListener('change', function(e) {
+    Array.from(e.target.files).forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 900, scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          photosStore.push(canvas.toDataURL('image/jpeg', 0.72));
+          syncPhotoPage();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = '';
+  });
+
+  function initSignature(canvasId) {
+    const canvas = document.getElementById(canvasId), ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#0b2c59'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    let drawing = false;
+    function pos(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height) }; }
+    canvas.addEventListener('pointerdown', e => { e.preventDefault(); drawing = true; canvas.setPointerCapture(e.pointerId); const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    const stop = () => { drawing = false; };
+    canvas.addEventListener('pointerup', stop); canvas.addEventListener('pointercancel', stop); canvas.addEventListener('pointerleave', stop);
+  }
+  window.clearSig = id => { const c = document.getElementById(id); c.getContext('2d').clearRect(0, 0, c.width, c.height); };
+  function loadSig(id, url) { window.clearSig(id); if (!url) return; const c = document.getElementById(id), ctx = c.getContext('2d'), img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0, c.width, c.height); img.src = url; }
+  initSignature('sigWorker'); initSignature('sigCustomer');
+
+  function setLang(l) {
+    lang = l;
+    document.getElementById('lang-de').classList.toggle('active', l === 'de');
+    document.getElementById('lang-hu').classList.toggle('active', l === 'hu');
+    const t = texts[l];
+    ['title','nr','kunde','datum','worker','worktime','hoursLbl','secDesc','secMat','photoPageSub','sig1','sig2','archTitle','newEv','evDate','evWorker','evAll','evAddr','evNote'].forEach(k => {
+      const el = document.getElementById('t-' + k.replace(/[A-Z]/g, m => '-' + m.toLowerCase()));
+      if (el && t[k]) el.textContent = t[k];
+    });
+    ['qty','unit','matname'].forEach(k => {
+      const key = 'th' + k[0].toUpperCase() + k.slice(1);
+      document.getElementById('th-' + k + '-l').textContent = t[key];
+      document.getElementById('th-' + k + '-r').textContent = t[key];
+    });
+    document.getElementById('t-add-row2').textContent = t.addRow;
+    document.getElementById('t-add-photo').textContent = t.addPhoto;
+    document.getElementById('btn-save-sheet').textContent = t.saveSheet;
+    document.getElementById('btn-print').textContent = t.print;
+    document.getElementById('btn-pdf').textContent = t.pdf;
+    document.getElementById('btn-save-ev').textContent = t.saveEv;
+    syncPhotoPage(); renderCalendar(); renderArchive();
+  }
+
+  function showView(v) {
+    document.getElementById('view-sheet').classList.toggle('hidden', v !== 'sheet');
+    document.getElementById('view-arch').classList.toggle('hidden', v !== 'arch');
+    document.getElementById('view-cal').classList.toggle('hidden', v !== 'cal');
+    document.getElementById('tab-sheet').classList.toggle('active', v === 'sheet');
+    document.getElementById('tab-arch').classList.toggle('active', v === 'arch');
+    document.getElementById('tab-cal').classList.toggle('active', v === 'cal');
+    if (v === 'cal') renderCalendar();
+    if (v === 'arch') renderArchive();
+  }
+
+  function resetSheet(nextSeqHint) {
+    const today = toYMD(new Date());
+    document.getElementById('f-kunde').value = '';
+    document.getElementById('f-date').value = today;
+    document.getElementById('f-from').value = '08:00';
+    document.getElementById('f-to').value = '16:30';
+    document.getElementById('f-desc').value = '';
+    fillMatTables([]);
+    photosStore = [];
+    syncPhotoPage();
+    window.clearSig('sigWorker'); window.clearSig('sigCustomer');
+    if (typeof nextSeqHint === 'number') { currentSeq = nextSeqHint; document.getElementById('f-nr').value = formatNr(currentSeq); }
+    calcHours();
+  }
+
+  function saveSheetToCloud() {
+    if (!db) return alert('Nincs Firebase kapcsolat!');
+    const nr = (document.getElementById('f-nr').value || formatNr(currentSeq)).trim();
+    db.collection('stundenzettel').doc(nr).set({
+      nr, kunde: document.getElementById('f-kunde').value, date: document.getElementById('f-date').value,
+      from: document.getElementById('f-from').value, to: document.getElementById('f-to').value,
+      worker: document.getElementById('f-worker').value, sumHours: document.getElementById('sumHours').textContent,
+      desc: document.getElementById('f-desc').value, mats: getAllMats(), photos: [...photosStore],
+      sigWorker: document.getElementById('sigWorker').toDataURL('image/png'),
+      sigCustomer: document.getElementById('sigCustomer').toDataURL('image/png'),
+      updatedAt: new Date().toISOString()
+    }).then(() => {
+      const counterRef = db.collection('counters').doc(`stundenzettel_${START_YEAR}`);
+      const advance = nr === formatNr(currentSeq)
+        ? db.runTransaction(async tx => { const s = await tx.get(counterRef); const n = (s.exists && typeof s.data().nextSeq === 'number') ? s.data().nextSeq + 1 : currentSeq + 1; tx.set(counterRef, { nextSeq: n, year: START_YEAR }, { merge: true }); return n; }).catch(() => currentSeq)
+        : Promise.resolve(currentSeq);
+      advance.then(n => { resetSheet(n); alert(`${texts[lang].savedMsg}\n(${nr})`); });
+    }).catch(err => alert('Hiba mentéskor: ' + err.message));
+  }
+
+  function renderArchive() {
+    const t = texts[lang], el = document.getElementById('archList');
+    if (!sheetsCache.length) { el.innerHTML = `<p style="color:#64748b;">${t.noSheets}</p>`; return; }
+    el.innerHTML = sheetsCache.map(s => `
+      <div class="arch-item">
+        <div><strong style="color:var(--primary);">${s.nr || s.id}</strong> <span>${s.date || ''}</span> <strong>${s.worker || ''}</strong> <span style="color:var(--accent);font-weight:700;">${s.sumHours || ''}</span><br><span style="font-size:0.85rem;">${(s.kunde || '').replace(/\n/g, ', ') || '—'}</span></div>
+        <div style="display:flex;gap:8px;"><button class="btn btn-primary" onclick="window.loadSheet('${s.id}')">${t.openBtn}</button><button class="btn btn-light" onclick="window.delSheet('${s.id}')" style="color:#dc2626;">🗑️</button></div>
+      </div>`).join('');
+  }
+
+  window.loadSheet = function(id) {
+    const s = sheetsCache.find(x => x.id === id); if (!s) return;
+    document.getElementById('f-nr').value = s.nr || id;
+    document.getElementById('f-kunde').value = s.kunde || '';
+    document.getElementById('f-date').value = s.date || '';
+    document.getElementById('f-from').value = s.from || '08:00';
+    document.getElementById('f-to').value = s.to || '16:30';
+    document.getElementById('f-worker').value = s.worker || '';
+    document.getElementById('f-desc').value = s.desc || '';
+    fillMatTables(s.mats || []);
+    photosStore = Array.isArray(s.photos) ? [...s.photos] : [];
+    loadSig('sigWorker', s.sigWorker); loadSig('sigCustomer', s.sigCustomer);
+    syncPhotoPage(); calcHours(); showView('sheet');
+  };
+
+  window.delSheet = id => { if (db && confirm(texts[lang].confirmDelSheet)) db.collection('stundenzettel').doc(id).delete(); };
+
+  function savePDF() {
+    syncPhotoPage();
+    window.print();
+  }
+
+  function renderCalendar() {
+    const t = texts[lang], locale = lang === 'de' ? 'de-DE' : 'hu-HU';
+    document.getElementById('calMonthTitle').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    let html = t.dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+    const offset = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7, days = new Date(viewYear, viewMonth + 1, 0).getDate(), todayStr = toYMD(new Date());
+    for (let i = 0; i < offset; i++) html += '<div class="cal-day empty"></div>';
+    for (let d = 1; d <= days; d++) {
+      const ds = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const cnt = eventsCache.filter(ev => ev.date && ev.date.startsWith(ds)).length;
+      html += `<div class="cal-day ${ds === todayStr ? 'today' : ''} ${ds === selectedDateStr ? 'selected' : ''}" onclick="window.selectDay('${ds}')"><span>${d}</span>${cnt ? `<span class="cal-dot">${cnt}</span>` : ''}</div>`;
+    }
+    document.getElementById('calGrid').innerHTML = html;
+    const [sy, sm, sd] = selectedDateStr.split('-');
+    document.getElementById('selectedDayTitle').textContent = new Date(Number(sy), Number(sm) - 1, Number(sd)).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    const dayEv = eventsCache.filter(ev => ev.date && ev.date.startsWith(selectedDateStr));
+    document.getElementById('calDayList').innerHTML = dayEv.map(ev => `<div class="cal-event-item"><button class="cal-del-btn" onclick="window.delEvent('${ev.id}')">🗑️</button><strong>${ev.date.includes('T') ? ev.date.split('T')[1] + (ev.worker ? ' | ' : '') : ''}${ev.worker}</strong><br><b><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ev.address)}" target="_blank" rel="noopener">📍 ${ev.address}</a></b>${ev.note ? `<br><span>${ev.note}</span>` : ''}</div>`).join('') || `<p style="color:#64748b;">${t.noEvents}</p>`;
+  }
+
+  window.selectDay = ds => { selectedDateStr = ds; document.getElementById('calDate').value = `${ds}T08:00`; renderCalendar(); };
+  window.delEvent = id => { if (db && confirm(texts[lang].confirmDel)) db.collection('kalender').doc(id).delete(); };
+
+  function saveEvent() {
+    const date = document.getElementById('calDate').value, address = document.getElementById('calAddress').value.trim();
+    if (!date || !address || !db) return alert(lang === 'de' ? 'Bitte Datum und Adresse eingeben!' : 'Add meg a dátumot és a címet!');
+    db.collection('kalender').add({ date, worker: document.getElementById('calWorker').value, address, note: document.getElementById('calNote').value.trim() }).then(() => {
+      selectedDateStr = date.slice(0, 10); document.getElementById('calAddress').value = ''; document.getElementById('calNote').value = ''; renderCalendar();
+    });
+  }
+
+  document.getElementById('tab-sheet').addEventListener('click', () => showView('sheet'));
+  document.getElementById('tab-arch').addEventListener('click', () => showView('arch'));
+  document.getElementById('tab-cal').addEventListener('click', () => showView('cal'));
+  document.getElementById('lang-de').addEventListener('click', () => setLang('de'));
+  document.getElementById('lang-hu').addEventListener('click', () => setLang('hu'));
+  document.getElementById('btn-save-sheet').addEventListener('click', saveSheetToCloud);
+  document.getElementById('btn-print').addEventListener('click', () => { syncPhotoPage(); window.print(); });
+  document.getElementById('btn-pdf').addEventListener('click', savePDF);
+  document.getElementById('btn-add-mat').addEventListener('click', addMatRow);
+  document.getElementById('f-from').addEventListener('change', calcHours);
+  document.getElementById('f-to').addEventListener('change', calcHours);
+  document.getElementById('f-nr').addEventListener('input', syncPhotoPage);
+  document.getElementById('f-date').addEventListener('change', syncPhotoPage);
+  document.getElementById('cal-prev').addEventListener('click', () => { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar(); });
+  document.getElementById('cal-next').addEventListener('click', () => { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); });
+  document.getElementById('btn-save-ev').addEventListener('click', saveEvent);
+
+  const todayStr = toYMD(new Date());
+  document.getElementById('f-date').value = todayStr;
+  document.getElementById('calDate').value = `${todayStr}T08:00`;
+  document.getElementById('f-nr').value = formatNr(currentSeq);
+  fillMatTables([]);
+  calcHours(); setLang('de');
+
+  (function initArrowNavigation() {
+    const sheet = document.getElementById('sheetMain');
+    if (!sheet) return;
+
+    function isNavigable(el) {
+      if (!el || el.disabled || el.offsetParent === null) return false;
+      if (el.classList.contains('company-name') || el.classList.contains('company-sub')) return false;
+      return el.matches('input:not([type="hidden"]):not([type="file"]), select, textarea');
+    }
+
+    function getOrderedFields() {
+      return Array.from(sheet.querySelectorAll('input, select, textarea')).filter(isNavigable);
+    }
+
+    function getTableCellInfo(el) {
+      const td = el.closest('td');
+      const tr = td && td.closest('tr');
+      const table = tr && tr.closest('table');
+      if (!td || !tr || !table) return null;
+      const colIndex = Array.from(tr.children).indexOf(td);
+      const rows = Array.from(table.querySelectorAll('tbody tr'));
+      const rowIndex = rows.indexOf(tr);
+      const side = table.id === 'matTableLeft' ? 'left' : table.id === 'matTableRight' ? 'right' : null;
+      return { side, rowIndex, colIndex, rows };
+    }
+
+    function focusField(el, placeCaretEnd = false) {
+      if (!el) return;
+      el.focus();
+      if (placeCaretEnd && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type === 'text'))) {
+        const len = el.value.length;
+        try { el.setSelectionRange(len, len); } catch (_) {}
+      }
+    }
+
+    sheet.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const target = e.target;
+      if (!isNavigable(target)) return;
+
+      const key = e.key;
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) return;
+
+      if (target.tagName === 'SELECT' && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+      if (target.type === 'date' || target.type === 'time') {
+        if (key === 'ArrowLeft' || key === 'ArrowRight') return;
+      }
+
+      const cell = getTableCellInfo(target);
+
+      if (cell && cell.side) {
+        const otherId = cell.side === 'left' ? 'matTableRight' : 'matTableLeft';
+        const otherRows = Array.from(document.querySelectorAll(`#${otherId} tbody tr`));
+
+        if (key === 'ArrowDown') {
+          const nextRow = cell.rows[cell.rowIndex + 1];
+          const nextInput = nextRow && nextRow.children[cell.colIndex]?.querySelector('input');
+          if (nextInput) { e.preventDefault(); focusField(nextInput, true); }
+          return;
+        }
+        if (key === 'ArrowUp') {
+          if (cell.rowIndex > 0) {
+            const prevInput = cell.rows[cell.rowIndex - 1].children[cell.colIndex]?.querySelector('input');
+            if (prevInput) { e.preventDefault(); focusField(prevInput, true); }
+          } else {
+            e.preventDefault();
+            focusField(document.getElementById('f-desc'), true);
+          }
+          return;
+        }
+        if (key === 'ArrowRight') {
+          const atEnd = target.type !== 'text' || target.selectionStart === target.value.length;
+          const nextInRow = target.closest('td')?.nextElementSibling?.querySelector('input');
+          if (target.type === 'text' && !atEnd) return;
+          if (nextInRow) {
+            e.preventDefault(); focusField(nextInRow, false);
+          } else if (cell.side === 'left') {
+            const mirrorRow = otherRows[cell.rowIndex] || otherRows[otherRows.length - 1];
+            const mirrorInput = mirrorRow?.children[0]?.querySelector('input');
+            if (mirrorInput) { e.preventDefault(); focusField(mirrorInput, false); }
+          }
+          return;
+        }
+        if (key === 'ArrowLeft') {
+          const atStart = target.type !== 'text' || target.selectionStart === 0;
+          const prevInRow = target.closest('td')?.previousElementSibling?.querySelector('input');
+          if (target.type === 'text' && !atStart) return;
+          if (prevInRow) {
+            e.preventDefault(); focusField(prevInRow, true);
+          } else if (cell.side === 'right') {
+            const mirrorRow = otherRows[cell.rowIndex] || otherRows[otherRows.length - 1];
+            const mirrorInput = mirrorRow?.children[2]?.querySelector('input');
+            if (mirrorInput) { e.preventDefault(); focusField(mirrorInput, true); }
+          }
+          return;
+        }
+      }
+
+      if (target.tagName === 'TEXTAREA') {
+        const pos = target.selectionStart ?? 0;
+        const lines = target.value.split('\n');
+        const currentLine = target.value.slice(0, pos).split('\n').length - 1;
+        if (key === 'ArrowUp' && currentLine > 0) return;
+        if (key === 'ArrowDown' && currentLine < lines.length - 1) return;
+        if (key === 'ArrowLeft' && pos > 0) return;
+        if (key === 'ArrowRight' && pos < target.value.length) return;
+      }
+
+      const fields = getOrderedFields();
+      const idx = fields.indexOf(target);
+      if (idx === -1) return;
+
+      if (key === 'ArrowDown' || key === 'ArrowRight') {
+        if (key === 'ArrowRight' && target.tagName === 'INPUT' && target.type === 'text' && target.selectionStart < target.value.length) return;
+        const next = fields[idx + 1];
+        if (next) { e.preventDefault(); focusField(next, key === 'ArrowRight'); }
+      } else if (key === 'ArrowUp' || key === 'ArrowLeft') {
+        if (key === 'ArrowLeft' && target.tagName === 'INPUT' && target.type === 'text' && target.selectionStart > 0) return;
+        const prev = fields[idx - 1];
+        if (prev) { e.preventDefault(); focusField(prev, key === 'ArrowLeft'); }
+      }
+    });
+  })();
+
+  try {
+    firebase.initializeApp({
+      apiKey: "AIzaSyDHVXdh_og4lvBKr8zRMijOgJj3WN2GHJY", authDomain: "baustelle-666a4.firebaseapp.com",
+      projectId: "baustelle-666a4", storageBucket: "baustelle-666a4.firebasestorage.app",
+      messagingSenderId: "659040770327", appId: "1:659040770327:web:3ece6e75f2f61777d3ff52", measurementId: "G-KB930554N2"
+    });
+    db = firebase.firestore();
+    const counterRef = db.collection('counters').doc(`stundenzettel_${START_YEAR}`);
+    counterRef.onSnapshot(s => { if (s.exists && typeof s.data().nextSeq === 'number') { currentSeq = s.data().nextSeq; document.getElementById('f-nr').value = formatNr(currentSeq); } else counterRef.set({ nextSeq: 1, year: START_YEAR }, { merge: true }); });
+    db.collection('stundenzettel').orderBy('updatedAt', 'desc').onSnapshot(s => { sheetsCache = s.docs.map(d => ({ id: d.id, ...d.data() })); renderArchive(); });
+    db.collection('kalender').orderBy('date', 'asc').onSnapshot(s => {
+      eventsCache = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      const b = document.getElementById('syncStatus'); b.textContent = texts[lang].online; b.style.background = '#dcfce7'; b.style.color = '#166534'; renderCalendar();
+    }, err => { const b = document.getElementById('syncStatus'); b.textContent = texts[lang].offline + ' (' + err.code + ')'; b.style.background = '#fee2e2'; b.style.color = '#991b1b'; });
+  } catch (err) {
+    const b = document.getElementById('syncStatus'); b.textContent = '● Firebase hiba: ' + err.message; b.style.background = '#fee2e2'; b.style.color = '#991b1b';
+  }
+</script>
+</body>
+</html>
